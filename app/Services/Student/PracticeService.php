@@ -283,7 +283,8 @@ class PracticeService
         return $this->assignments->query()
             ->whereIn('class_room_id', $classRoomIds)
             ->where('status', 'open')
-            ->with('assessment.items.question.bank', 'assessment.items.question.tags', 'classRoom')
+            // SỬA 25/11 (lỗi 500 "Allowed memory size" ở /student/practice) — câu hỏi chỉ lấy CỘT NHẸ, không kéo grading_config (có câu chứa test tới ~85MB).
+            ->with(['assessment.items.question' => fn ($q) => $q->listColumns()->addSelect('questions.bank_id'), 'assessment.items.question.bank', 'assessment.items.question.tags', 'classRoom'])
             ->orderBy('due_at')
             ->limit(30)
             ->get()

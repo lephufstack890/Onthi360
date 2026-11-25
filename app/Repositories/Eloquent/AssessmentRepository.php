@@ -28,7 +28,8 @@ class AssessmentRepository extends EloquentRepository implements AssessmentRepos
             // SỬA 19/8 (Giai đoạn 6): thêm items.question.tags — PracticeService::
             // withQuestionMeta() giờ lấy "chuyên đề" từ Tag thật thay vì tên QuestionBank
             // (xem docblock ở đó); giữ nguyên 'bank' phòng khi chỗ khác còn cần.
-            ->with('items.question.bank', 'items.question.tags')
+            // SỬA 25/11 (lỗi 500 "Allowed memory size" ở /student/practice) — câu hỏi chỉ lấy CỘT NHẸ, không kéo grading_config (có câu chứa test tới ~85MB).
+            ->with(['items.question' => fn ($q) => $q->listColumns()->addSelect('questions.bank_id'), 'items.question.bank', 'items.question.tags'])
             ->latest()
             ->limit($limit)
             ->get();

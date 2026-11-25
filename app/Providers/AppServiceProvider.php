@@ -25,6 +25,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // SỬA 25/11 — mỗi dòng log lỗi ghi kèm ĐƯỜNG DẪN trang + phương thức, để lỗi 500 biết ngay xảy ra ở trang nào.
+        if (! $this->app->runningInConsole()) {
+            try {
+                \Illuminate\Support\Facades\Log::shareContext([
+                    'url' => request()->fullUrl(),
+                    'method' => request()->method(),
+                ]);
+            } catch (\Throwable $e) {
+                // bỏ qua — không để việc ghi log làm hỏng trang
+            }
+        }
+
         /*
          * SỬA 18/9 — chốt chặn thứ hai cho chuyện http/https (chặn chính là trustProxies() ở
          * bootstrap/app.php). Lý do cần CẢ HAI: trustProxies chỉ ăn khi proxy thật sự gửi

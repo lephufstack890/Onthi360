@@ -31,8 +31,11 @@ class AttemptRepository extends EloquentRepository implements AttemptRepositoryI
             // SỬA 24/9 (khách: "chưa hiển thị được chuyên đề nào") — nạp sẵn tag của các câu
             // trong đề VÀ của các câu đã làm ở lượt tự luyện, để trang Lịch sử điền được cột
             // Chuyên đề mà không bắn thêm truy vấn cho từng dòng.
+            // SỬA 25/11 (lỗi 500 "Allowed memory size") — câu hỏi chỉ lấy CỘT NHẸ, không kéo grading_config (test rất nặng).
             ->with([
+                'assessment.items.question' => fn ($q) => $q->listColumns(),
                 'assessment.items.question.tags',
+                'answers.question' => fn ($q) => $q->listColumns(),
                 'answers.question.tags',
             ])
             ->withCount('answers')

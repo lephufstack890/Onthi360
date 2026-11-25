@@ -25,7 +25,8 @@ class AssignmentRepository extends EloquentRepository implements AssignmentRepos
         // vấn N+1 riêng cho từng bài giao.
         // SỬA 19/8 (Giai đoạn 6): thêm assessment.items.question.tags — "chuyên đề" giờ lấy từ
         // Tag thật (PracticeService::withQuestionMeta()), không còn dùng tên QuestionBank.
-        return $query->with(['assessment.items.question.bank', 'assessment.items.question.tags', 'classRoom.course'])->latest('opens_at')->limit($limit)->get();
+        // SỬA 25/11 (lỗi 500 "Allowed memory size" ở /student/practice) — câu hỏi chỉ lấy CỘT NHẸ, không kéo grading_config (có câu chứa test tới ~85MB).
+        return $query->with(['assessment.items.question' => fn ($q) => $q->listColumns()->addSelect('questions.bank_id'), 'assessment.items.question.bank', 'assessment.items.question.tags', 'classRoom.course'])->latest('opens_at')->limit($limit)->get();
     }
 
     public function countForClassRoomIds(array $classRoomIds, ?string $status = null): int
