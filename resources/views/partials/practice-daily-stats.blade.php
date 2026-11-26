@@ -17,6 +17,11 @@
     // SỬA 9/10 — số liệu "Kho đề theo nhóm" do practice-catalog dựng; vào lẻ thì rơi về rỗng.
     $examOverview = $examOverview ?? ['groups' => [], 'totalExams' => 0, 'attemptedExams' => 0, 'totalAttempts' => 0];
     $statsMode = ($catalogMode ?? 'problems') === 'exams' ? 'exams' : 'problems';
+    // SỬA 26/11 — số liệu theo tab: đề lập trình / đề trắc nghiệm, và bài lập trình theo độ khó (do practice-catalog dựng).
+    $pdsExamKind = $initialExamKind ?? 'coding';
+    $pdsExamByKind = $examOverviewByKind ?? ['coding' => $examOverview];
+    $pdsCodingTotal = $codingTotal ?? null;
+    $pdsCodingDiff = $codingByDifficulty ?? null;
 @endphp
 
 <style>
@@ -135,6 +140,25 @@
 <div class="pds-overview" data-practice-overview>
     {{-- Ô 1 — Kho câu theo dạng (nội dung cũ, đặt vào khung 2 ô như bản mẫu). --}}
     <section class="pds-cell" aria-label="Kho câu theo dạng" x-show="practiceMode !== 'exams'" @if ($statsMode === 'exams') style="display: none" @endif>
+        @if ($pdsCodingDiff !== null)
+            {{-- SỬA 26/11 (khách: "khối trên cùng đổi theo tab cho hợp lý") — tab Bài tập chỉ còn Lập trình: chia theo ĐỘ KHÓ. --}}
+            <div class="pds-head">
+                <h2 class="pds-title">Bài lập trình theo độ khó</h2>
+                <span><b>{{ number_format($pdsCodingTotal) }}</b> bài</span>
+            </div>
+            <div class="pds-types">
+                @foreach (\App\Support\QuestionDifficulty::LEVELS as $__dk => $__dl)
+                    @php $pct = $pdsCodingTotal > 0 ? round(($pdsCodingDiff[$__dk] ?? 0) / $pdsCodingTotal * 100) : 0; @endphp
+                    <div>
+                        <div class="pds-types__row" style="margin-bottom:2px">
+                            <span>{{ $__dl }}</span>
+                            <span class="pds-types__n">{{ number_format($pdsCodingDiff[$__dk] ?? 0) }}</span>
+                        </div>
+                        <div class="pds-bar" aria-hidden="true"><i style="width: {{ $pct }}%"></i></div>
+                    </div>
+                @endforeach
+            </div>
+        @else
         <div class="pds-head">
             <h2 class="pds-title">Kho câu theo dạng</h2>
             <span><b>{{ number_format($practiceTotal) }}</b> câu</span>
@@ -161,20 +185,22 @@
                 </div>
             @endforeach
         </div>
+        @endif
     </section>
 
+    @foreach ($pdsExamByKind as $__k => $__ov)
     {{-- SỬA 9/10 — Ô 1 khi đang ở tab "Đề thi luyện tập": "Kho đề theo nhóm" (PracticePage.jsx). --}}
-    <section class="pds-cell" aria-label="Kho đề theo nhóm" x-show="practiceMode === 'exams'" @if ($statsMode !== 'exams') style="display: none" @endif>
+    <section class="pds-cell" aria-label="Kho đề theo nhóm" x-show="practiceMode === 'exams' && (typeof examKind === 'undefined' || examKind === '{{ $__k }}')" @if ($statsMode !== 'exams' || $pdsExamKind !== $__k) style="display: none" @endif>
         <div class="pds-head">
-            <h2 class="pds-title">Kho đề theo nhóm</h2>
-            <span><b>{{ number_format($examOverview['totalExams']) }}</b> đề</span>
+            <h2 class="pds-title">{{ $__k === 'quiz' ? 'Đề trắc nghiệm theo nhóm' : ($__k === 'coding' && count($pdsExamByKind) > 1 ? 'Đề lập trình theo nhóm' : 'Kho đề theo nhóm') }}</h2>
+            <span><b>{{ number_format($__ov['totalExams']) }}</b> đề</span>
         </div>
         <div class="pds-grp" role="table" aria-label="Số đề và lượt làm theo nhóm đề">
             <div class="pds-grp__head" role="row">
                 <span role="columnheader">Nhóm đề</span><span role="columnheader">Số đề</span><span role="columnheader">Lượt làm</span>
             </div>
-            <div class="pds-grp__body" role="rowgroup" @if (count($examOverview['groups']) > 3) tabindex="0" aria-label="Danh sách nhóm đề, rê chuột vào rồi lăn để xem thêm" @endif>
-                @forelse ($examOverview['groups'] as $g)
+            <div class="pds-grp__body" role="rowgroup" @if (count($__ov['groups']) > 3) tabindex="0" aria-label="Danh sách nhóm đề, rê chuột vào rồi lăn để xem thêm" @endif>
+                @forelse ($__ov['groups'] as $g)
                     <div class="pds-grp__row" role="row" data-exam-group="{{ $g['id'] }}">
                         <span role="rowheader" title="{{ $g['label'] }}">{{ $g['label'] }}</span>
                         <b role="cell">{{ number_format($g['exams']) }}</b>
@@ -185,8 +211,9 @@
                 @endforelse
             </div>
         </div>
-        <p class="pds-grp__foot">{{ number_format($examOverview['totalAttempts']) }} lượt nộp · Tất cả thời gian</p>
+        <p class="pds-grp__foot">{{ number_format($__ov['totalAttempts']) }} lượt nộp · Tất cả thời gian</p>
     </section>
+    @endforeach
 
     {{-- Ô 2 — Luyện tập hôm nay (bản gọn của source 8/10: vòng nhỏ + tổng lượt nộp cùng hàng, chú giải 2 cột). --}}
     <section class="pds-cell" aria-labelledby="pds-title"

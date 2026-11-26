@@ -317,27 +317,41 @@
      * summarizeExamGroups() (utils/practiceStats.js): gom đề theo loại đề, "Lượt làm" = lượt đã nộp của CHÍNH
      * người đang xem (khách chưa đăng nhập = 0), "Đã làm" = số đề có ít nhất 1 lượt đã nộp.
      */
-    $examOverview = ['groups' => [], 'totalExams' => 0, 'attemptedExams' => 0, 'totalAttempts' => 0, 'firstHref' => null];
-    $examGroupMap = [];
-    foreach ($items as $it) {
-        if (! ($it['inCatalog'] ?? true)) { continue; }
-        $gKey = $it['category'] ?? 'other';
-        if (! isset($examGroupMap[$gKey])) {
-            $examGroupMap[$gKey] = ['id' => $gKey, 'label' => $it['categoryLabel'] ?? 'Nhóm khác', 'exams' => 0, 'attempts' => 0];
+    // SỬA 26/11 (khách: "khối trên cùng cũng đổi theo tab cho hợp lý") — số liệu đề tách theo tab: coding = Đề thi lập trình
+    // (đề có câu lập trình), quiz = Đề thi trắc nghiệm. $examOverview giữ cho chỗ cũ = tab đang mở lúc tải trang.
+    $examOverviewByKind = [];
+    foreach (['coding', 'quiz'] as $__kind) {
+        $__ov = ['groups' => [], 'totalExams' => 0, 'attemptedExams' => 0, 'totalAttempts' => 0, 'firstHref' => null];
+        $__map = [];
+        foreach ($items as $it) {
+            if (! ($it['inCatalog'] ?? true)) { continue; }
+            if ((bool) ($it['hasCoding'] ?? false) !== ($__kind === 'coding')) { continue; }
+            $gKey = $it['category'] ?? 'other';
+            if (! isset($__map[$gKey])) {
+                $__map[$gKey] = ['id' => $gKey, 'label' => $it['categoryLabel'] ?? 'Nhóm khác', 'exams' => 0, 'attempts' => 0];
+            }
+            $mine = (int) ($it['mySubmitted'] ?? 0);
+            $__map[$gKey]['exams']++;
+            $__map[$gKey]['attempts'] += $mine;
+            $__ov['totalExams']++;
+            $__ov['totalAttempts'] += $mine;
+            if ($mine > 0) { $__ov['attemptedExams']++; }
+            $__ov['firstHref'] ??= $it['detailHref'] ?? null;
         }
-        $mine = (int) ($it['mySubmitted'] ?? 0);
-        $examGroupMap[$gKey]['exams']++;
-        $examGroupMap[$gKey]['attempts'] += $mine;
-        $examOverview['totalExams']++;
-        $examOverview['totalAttempts'] += $mine;
-        if ($mine > 0) { $examOverview['attemptedExams']++; }
-        $examOverview['firstHref'] ??= $it['detailHref'] ?? null;
+        $__ov['groups'] = array_values($__map);
+        $examOverviewByKind[$__kind] = $__ov;
     }
-    $examOverview['groups'] = array_values($examGroupMap);
+    $examOverview = $examOverviewByKind[$initialExamKind];
 
+    // SỬA 26/11 — tab Bài tập giờ chỉ có Lập trình: số liệu hero chỉ tính câu lập trình + đếm theo độ khó cho ô bên phải.
     $acCount = 0;
     $doingCount = 0;
+    $codingTotal = 0;
+    $codingByDifficulty = array_fill_keys(array_keys(\App\Support\QuestionDifficulty::LEVELS), 0);
     foreach ($problems as $p) {
+        if (($p['typeKey'] ?? '') !== 'coding') { continue; }
+        $codingTotal++;
+        if (isset($codingByDifficulty[$p['difficulty'] ?? ''])) { $codingByDifficulty[$p['difficulty']]++; }
         if ($p['status'] === 'ac') { $acCount++; }
         if ($p['status'] === 'doing') { $doingCount++; }
     }
@@ -399,12 +413,16 @@
 
                 <p class="mt-2 max-w-xl text-xs leading-5 text-sky-100 sm:text-sm sm:leading-6">
                     <span x-show="practiceMode !== 'exams'" @if ($catalogMode === 'exams') style="display: none" @endif>
-                        {{ number_format($practiceTotal) }} câu hỏi bám sát đề thi HSG Quốc gia, Tuyển sinh 10 Chuyên Tin
+                        {{ number_format($codingTotal) }} bài lập trình bám sát đề thi HSG Quốc gia, Tuyển sinh 10 Chuyên Tin
                         và chuẩn Olympic Tin học quốc tế. Hệ thống chấm bài tự động tức thì.
                     </span>
-                    <span x-show="practiceMode === 'exams'" @if ($catalogMode !== 'exams') style="display: none" @endif>
-                        {{ number_format($examOverview['totalExams']) }} đề luyện HSG Quốc gia, Chuyên Tin và Olympic.
-                        Chọn nhóm đề phù hợp và theo dõi kết quả mỗi lần luyện.
+                    <span x-show="practiceMode === 'exams' && examKind === 'coding'" @if ($catalogMode !== 'exams' || $initialExamKind !== 'coding') style="display: none" @endif>
+                        {{ number_format($examOverviewByKind['coding']['totalExams']) }} đề thi lập trình HSG Quốc gia, Chuyên Tin và Olympic,
+                        chấm tự động từng bài. Chọn nhóm đề phù hợp và theo dõi kết quả mỗi lần luyện.
+                    </span>
+                    <span x-show="practiceMode === 'exams' && examKind === 'quiz'" @if ($catalogMode !== 'exams' || $initialExamKind !== 'quiz') style="display: none" @endif>
+                        {{ number_format($examOverviewByKind['quiz']['totalExams']) }} đề thi trắc nghiệm Tin học phổ thông: làm bài, nộp là có điểm
+                        và đáp án ngay. Chọn nhóm đề phù hợp và theo dõi kết quả mỗi lần luyện.
                     </span>
                 </p>
 
@@ -478,27 +496,30 @@
                         <span class="oi-hist-btn__ic"><x-lucide name="history" /></span><span class="oi-hist-btn__txt">Lịch sử làm bài</span><x-lucide name="chevron-right" class="oi-hist-btn__go" />
                     </a>
                 </div>
+                {{-- SỬA 26/11 — mỗi tab đề (lập trình / trắc nghiệm) có số liệu riêng. --}}
+                @foreach ($examOverviewByKind as $__k => $__ov)
                 {{-- SỬA 9/10 — chế độ ĐỀ THI (PracticePage.jsx): "Làm đề ngay" + "Đã làm: a/b đề" + "Đã nộp: n lượt". --}}
-                <div class="oi-hero-acts mt-4 flex flex-wrap items-center gap-2.5" x-show="practiceMode === 'exams'" @if ($catalogMode !== 'exams') style="display: none" @endif>
-                    @if ($examOverview['firstHref'])
-                        <a href="{{ $examOverview['firstHref'] }}"
+                <div class="oi-hero-acts mt-4 flex flex-wrap items-center gap-2.5" x-show="practiceMode === 'exams' && examKind === '{{ $__k }}'" @if ($catalogMode !== 'exams' || $initialExamKind !== $__k) style="display: none" @endif>
+                    @if ($__ov['firstHref'])
+                        <a href="{{ $__ov['firstHref'] }}"
                            class="flex min-h-10 items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-[11px] font-black text-[#126F91] shadow-[0_5px_12px_rgba(4,45,105,0.14)] transition hover:-translate-y-0.5 hover:bg-[#F4FBFF] focus:outline-none focus-visible:ring-4 focus-visible:ring-white/40 active:scale-[.98]">
                             <x-lucide name="code-2" class="h-3.5 w-3.5" />Làm đề ngay<x-lucide name="chevron-right" class="h-3.5 w-3.5" />
                         </a>
                     @endif
                     <div class="flex min-h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/15 px-2.5 py-1 text-[10px] font-bold backdrop-blur-sm">
                         <x-lucide name="check-circle" class="w-4 h-4 text-emerald-300" />
-                        <span>Đã làm: {{ $examOverview['attemptedExams'] }}/{{ $examOverview['totalExams'] }} đề</span>
+                        <span>Đã làm: {{ $__ov['attemptedExams'] }}/{{ $__ov['totalExams'] }} đề</span>
                     </div>
                     <div class="flex min-h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/15 px-2.5 py-1 text-[10px] font-bold backdrop-blur-sm">
                         <x-lucide name="trending-up" class="w-4 h-4 text-amber-300" />
-                        <span>Đã nộp: {{ $examOverview['totalAttempts'] }} lượt</span>
+                        <span>Đã nộp: {{ $__ov['totalAttempts'] }} lượt</span>
                     </div>
                     {{-- SỬA 23/10 — nút Lịch sử làm đề (CSS .oi-hist-btn ở khối Bài tập ngay trên). --}}
-                    <a href="{{ route('practice.submissions.exams') }}" class="oi-hist-btn" title="Xem các lượt nộp đề thi luyện tập">
+                    <a href="{{ route('practice.submissions.exams') }}" class="oi-hist-btn" title="Xem các lượt nộp đề thi">
                         <span class="oi-hist-btn__ic"><x-lucide name="history" /></span><span class="oi-hist-btn__txt">Lịch sử làm đề</span><x-lucide name="chevron-right" class="oi-hist-btn__go" />
                     </a>
                 </div>
+                @endforeach
             </div>
 
             {{-- SỬA 8/10 (khách: "thêm UI mục khoanh đỏ trong source mới — Luyện tập hôm nay; dữ liệu lấy từ nhật ký
