@@ -42,6 +42,7 @@
             // partials/practice-catalog), không đọc URL ở đây nữa: quyết ở máy chủ thì HTML trả
             // về đã đúng tab, không phụ thuộc lúc Alpine khởi tạo.
             practiceMode: config.initialMode || 'problems',
+            examKind: config.initialExamKind === 'quiz' ? 'quiz' : 'coding', // SỬA 26/11 — tab đề: coding | quiz
             // SỬA 3/11 (khách: "ô dạng bài chỉ 2 lựa chọn Lập trình / Phổ thông, mặc định Lập trình") —
             // 'coding' = bài lập trình; 'general' = Phổ thông (mọi dạng KHÔNG phải lập trình: trắc nghiệm, điền đáp án, nhiều phần…).
             activeTab: 'coding',
@@ -108,7 +109,8 @@
                         const p = num('pg'); if (p) { this.examPageIndex = p; }
                     } else {
                         // SỬA 3/11 — link cũ ?type=mcq / fill_blank / composite … đều quy về Phổ thông.
-                        const t = q.get('type'); if (t) { this.activeTab = t === 'coding' ? 'coding' : 'general'; }
+                        // SỬA 26/11 — tab Bài tập chỉ còn Lập trình (link cũ ?type=general cũng về Lập trình).
+                        this.activeTab = 'coding';
                         const tp = q.get('topic'); if (tp) { this.selectedTopic = tp; }
                         const df = q.get('diff'); if (df) { this.selectedDifficulty = df; }
                         if (q.get('undone') === '1') { this.onlyUndone = true; }
@@ -135,7 +137,11 @@
                 } catch (e) { /* bỏ qua — vẫn mở bài như cũ */ }
             },
 
-            changeMode(mode) {
+            changeMode(mode, kind) {
+                if (mode === 'exams') {
+                    const k = kind === 'quiz' ? 'quiz' : 'coding';
+                    if (this.examKind !== k) { this.examKind = k; this.examPageIndex = 1; }
+                }
                 this.practiceMode = mode;
                 this.syncUrl();
                 this.searchQuery = '';
@@ -171,7 +177,7 @@
             syncUrl() {
                 try {
                     const url = new URL(window.location.href);
-                    if (this.practiceMode === 'exams') { url.searchParams.set('tab', 'de-thi'); } else { url.searchParams.delete('tab'); }
+                    if (this.practiceMode === 'exams') { url.searchParams.set('tab', this.examKind === 'quiz' ? 'trac-nghiem' : 'de-thi'); } else { url.searchParams.delete('tab'); }
                     const scope = this.practiceMode === 'exams' ? this.examScope : this.problemScope;
                     if (scope && scope !== 'all') { url.searchParams.set('scope', scope); } else { url.searchParams.delete('scope'); }
 
@@ -529,7 +535,7 @@
                 const q = this.searchQuery.trim().toLowerCase();
                 const assignedView = this.examScope === 'assigned';
                 const memoKey = [this.examScope, this.examAssignStatus, this.selectedExamType, this.selectedExamLevel,
-                    this.selectedExamProvince, q, this.examSort].join('\u0001');
+                    this.selectedExamProvince, q, this.examSort, this.examKind].join('\u0001');
                 if (memo.examKey === memoKey) { return memo.examList; }
                 memo.examKey = memoKey;
                 memo.examList = this.computeFilteredExams(q, assignedView);
@@ -547,7 +553,9 @@
                     const matchProvince = this.selectedExamProvince === 'all'
                         || (this.selectedExamProvince === 'unknown' ? !e.province : e.province === this.selectedExamProvince);
                     const matchSearch = !q || e.search.includes(q);
-                    return matchScope && matchAssign && matchType && matchLevel && matchProvince && matchSearch;
+                    // SỬA 26/11 — tab Đề thi lập trình: đề có câu lập trình; tab Đề thi trắc nghiệm: đề phổ thông (không có câu lập trình).
+                    const matchKind = assignedView || (this.examKind === 'quiz' ? !e.hasCoding : !!e.hasCoding);
+                    return matchScope && matchAssign && matchType && matchLevel && matchProvince && matchSearch && matchKind;
                 });
 
                 if (assignedView) {

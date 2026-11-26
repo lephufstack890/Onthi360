@@ -22,9 +22,12 @@
      * HTML máy chủ trả về: Alpine nhận đúng tab ngay từ lúc dựng, và khối không được chọn còn
      * được ẩn sẵn bằng style nên không chớp nháy trong lúc chờ Alpine.
      */
-    $catalogMode = request()->query('tab') === 'de-thi' || request()->query('tab') === 'exams'
+    $catalogMode = in_array(request()->query('tab'), ['de-thi', 'exams', 'trac-nghiem'], true)
         ? 'exams'
         : 'problems';
+    // SỬA 26/11 (khách: "Đề thi luyện tập -> Đề thi lập trình (chỉ đề lập trình); thêm tab Đề thi trắc nghiệm (đề phổ thông)")
+    // — 2 tab đề dùng chung 1 khối danh sách đề, phân biệt bằng examKind: coding = đề có câu lập trình, quiz = còn lại.
+    $initialExamKind = request()->query('tab') === 'trac-nghiem' ? 'quiz' : 'coding';
 @endphp
 
 {{-- SỬA 1/10 (khách: "ngoài trang luyện tập public thêm 2 cột tỉnh thành và năm luôn nha") —
@@ -293,6 +296,7 @@
             'type' => $it['category'] ?? 'none',
             // SỬA 12/10 — nhóm lọc của ô "Cuộc thi" (4 mục cố định) và ô "Khối" (THCS/THPT/Khác).
             'catGroup' => $it['categoryGroup'] ?? 'khac',
+            'hasCoding' => (bool) ($it['hasCoding'] ?? false), // SỬA 26/11 — tách tab Đề thi lập trình / Đề thi trắc nghiệm
             'level' => $it['level'] ?? 'khac',
             'attempts' => (int) $it['attemptCount'],
             'order' => $loopOrder++,
@@ -360,6 +364,7 @@
         'problemPageSize' => 5,
         'examPageSize' => 4,
         'initialMode' => $catalogMode,
+        'initialExamKind' => $initialExamKind,
         // SỬA 7/10 — quyền + phạm vi mở đầu + địa chỉ/mã CSRF để popup giao bài gọi máy chủ.
         'role' => $assignRole,
         'canViewAssigned' => $assignScope['canViewAssigned'],
@@ -389,7 +394,7 @@
 
                 <h1 class="text-2xl font-black leading-tight tracking-tight text-white sm:text-2xl">
                     <span x-show="practiceMode !== 'exams'" @if ($catalogMode === 'exams') style="display: none" @endif>Kho bài tập Thuật toán & Lập trình</span>
-                    <span x-show="practiceMode === 'exams'" @if ($catalogMode !== 'exams') style="display: none" @endif>Kho đề thi luyện tập</span>
+                    <span x-show="practiceMode === 'exams'" @if ($catalogMode !== 'exams') style="display: none" @endif x-text="examKind === 'quiz' ? 'Kho đề thi trắc nghiệm' : 'Kho đề thi lập trình'">{{ $initialExamKind === 'quiz' ? 'Kho đề thi trắc nghiệm' : 'Kho đề thi lập trình' }}</span>
                 </h1>
 
                 <p class="mt-2 max-w-xl text-xs leading-5 text-sky-100 sm:text-sm sm:leading-6">
@@ -510,16 +515,22 @@
             <p class="text-[11px] font-bold uppercase tracking-[.08em] text-[#607A90]">Không gian luyện tập</p>
             <p class="mt-0.5 text-sm font-extrabold text-[#123B68]">Chọn cách bạn muốn rèn luyện hôm nay</p>
         </div>
-        <div role="tablist" aria-label="Kiểu luyện tập" class="grid grid-cols-2 gap-1 rounded-xl border border-[#DDEAF0] bg-[#F5F8FA] p-1 sm:w-auto">
+        {{-- SỬA 26/11 (khách) — 3 tab: Bài tập lập trình / Đề thi lập trình (chỉ đề có câu lập trình) / Đề thi trắc nghiệm (đề phổ thông). --}}
+        <div role="tablist" aria-label="Kiểu luyện tập" class="grid gap-1 rounded-xl border border-[#DDEAF0] bg-[#F5F8FA] p-1 sm:w-auto" style="grid-template-columns:repeat(3,minmax(0,1fr))">
             <button type="button" role="tab" :aria-selected="practiceMode === 'problems'" @click="changeMode('problems')"
                     class="flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-[11px] font-extrabold transition"
                     :class="practiceMode === 'problems' ? 'bg-[#126F91] text-white shadow-[0_3px_8px_rgba(18,111,145,0.16)]' : 'text-[#45657D] hover:bg-white'">
-                <x-lucide name="code-2" class="h-3.5 w-3.5" />Bài tập chuyên đề
+                <x-lucide name="code-2" class="h-3.5 w-3.5" />Bài tập lập trình
             </button>
-            <button type="button" role="tab" :aria-selected="practiceMode === 'exams'" @click="changeMode('exams')"
+            <button type="button" role="tab" :aria-selected="practiceMode === 'exams' && examKind === 'coding'" @click="changeMode('exams', 'coding')"
                     class="flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-[11px] font-extrabold transition"
-                    :class="practiceMode === 'exams' ? 'bg-[#126F91] text-white shadow-[0_3px_8px_rgba(18,111,145,0.16)]' : 'text-[#45657D] hover:bg-white'">
-                <x-lucide name="file-text" class="h-3.5 w-3.5" />Đề thi luyện tập
+                    :class="practiceMode === 'exams' && examKind === 'coding' ? 'bg-[#126F91] text-white shadow-[0_3px_8px_rgba(18,111,145,0.16)]' : 'text-[#45657D] hover:bg-white'">
+                <x-lucide name="file-text" class="h-3.5 w-3.5" />Đề thi lập trình
+            </button>
+            <button type="button" role="tab" :aria-selected="practiceMode === 'exams' && examKind === 'quiz'" @click="changeMode('exams', 'quiz')"
+                    class="flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-[11px] font-extrabold transition"
+                    :class="practiceMode === 'exams' && examKind === 'quiz' ? 'bg-[#126F91] text-white shadow-[0_3px_8px_rgba(18,111,145,0.16)]' : 'text-[#45657D] hover:bg-white'">
+                <x-lucide name="list-checks" class="h-3.5 w-3.5" />Đề thi trắc nghiệm
             </button>
         </div>
     </div>
@@ -568,8 +579,7 @@
                 @if (count($practiceTypes) > 0)
                     <select aria-label="Lọc theo dạng bài" x-model="activeTab" @change="onTypeChange()" x-show="problemScope !== 'assigned'"
                             class="oi-select shrink-0 md:w-44" style="width:auto;min-height:44px">
-                        <option value="coding">Lập trình</option>
-                        <option value="general">Phổ thông</option>
+                        <option value="coding">Lập trình</option>{{-- SỬA 26/11 (khách) — bỏ "Phổ thông", đề phổ thông xem ở tab Đề thi trắc nghiệm --}}
                     </select>
                 @endif
 
