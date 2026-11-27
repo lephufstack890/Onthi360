@@ -1361,6 +1361,26 @@ class AttemptService
         $max = $this->maxPointsFor($attempt, $question);
         $score = $allCorrect ? $max : ($total > 0 ? round($max * $earned / $total, 2) : 0.0);
 
+        // SỬA 27/11 — câu Đúng/Sai 4 ý chấm theo BẢNG số ý đúng (grading_config.score_by_correct, tỉ lệ điểm câu),
+        // vd [0, 0.1, 0.25, 0.5, 1] × 0,8 điểm = 0 / 0,08 / 0,20 / 0,40 / 0,80. Không có bảng = cộng từng ý như trên.
+        $table = $question->grading_config['score_by_correct'] ?? null;
+        if (is_array($table) && count($table) === count($config) + 1) {
+            $correctCount = 0;
+            foreach ($config as $part) {
+                $given = $parts[(string) ($part['code'] ?? '')] ?? null;
+                $okPart = match ($part['response_type'] ?? '') {
+                    'single_choice' => QuestionGrader::isChoiceCorrect($given, $part['correct_answer'] ?? null),
+                    'true_false' => QuestionGrader::isTrueFalseCorrect($given, (bool) ($part['correct_answer'] ?? false)),
+                    'short_answer' => QuestionGrader::matchesAcceptedAnswers((string) ($given ?? ''), (array) ($part['accepted_answers'] ?? []), (array) ($part['normalization'] ?? [])),
+                    default => false,
+                };
+                if ($okPart) {
+                    $correctCount++;
+                }
+            }
+            $score = round($max * max(0.0, min(1.0, (float) ($table[$correctCount] ?? 0))), 2);
+        }
+
         return [$score, $allCorrect ? VerdictStatus::Accepted : VerdictStatus::WrongAnswer];
     }
 

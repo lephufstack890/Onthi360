@@ -298,10 +298,20 @@ class QuestionZipPackage
             return $part;
         }, $grading['parts'] ?? []);
 
-        return [
+        $out = [
             'mode' => 'per_part',
             'parts' => array_values($parts),
         ];
+
+        // SỬA 27/11 (khách: đề Tin 10 mã 101 — "Đúng/Sai 4 ý: đúng 0/1/2/3/4 ý được 0/0,08/0,20/0,40/0,80 điểm, không cộng
+        // đều") — bảng điểm theo SỐ Ý ĐÚNG, tính theo TỈ LỆ điểm câu: grading.score_by_correct = [0, 0.1, 0.25, 0.5, 1]
+        // (phần tử thứ k = tỉ lệ điểm khi đúng k ý). Không khai = cộng điểm từng ý như cũ. Xem AttemptService::gradeComposite().
+        $table = $grading['score_by_correct'] ?? null;
+        if (is_array($table) && count($table) === count($out['parts']) + 1) {
+            $out['score_by_correct'] = array_map(fn ($v) => max(0.0, min(1.0, (float) $v)), array_values($table));
+        }
+
+        return $out;
     }
 
     /**
