@@ -513,6 +513,12 @@
 
                 // Sắp xếp theo cột người dùng bấm (cùng cách so sánh với PracticePage.jsx của source mới).
                 const key = this.problemSort.key;
+                // SỬA 28/11 (khách: "lọc theo chuyên đề thì phải sắp xếp theo sao từ thấp lên cao, sao bằng nhau thì theo
+                // thứ tự ưu tiên hiển thị") — đang lọc chuyên đề + chưa bấm sắp xếp cột: xếp theo độ khó (số sao) tăng dần;
+                // cùng độ khó giữ nguyên thứ tự ưu tiên hiển thị (thứ tự gốc của danh sách — sort của JS là ổn định).
+                if (!key && !assignedView && topicIds.length) {
+                    return [...base].sort((a, b) => (a.difficultyLevel || 0) - (b.difficultyLevel || 0));
+                }
                 if (!key) { return base; }
                 const dir = this.problemSort.direction === 'asc' ? 1 : -1;
                 return [...base].sort((a, b) => {
