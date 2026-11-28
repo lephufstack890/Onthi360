@@ -77,6 +77,7 @@ class PracticeByQuestionController extends Controller
                 $question->id,
                 \App\Support\PracticeReturnUrl::clean($request->query('return_url')) ?? route('practice.index', absolute: false),
                 'Quay lại Luyện tập',
+                $this->publicSiblings($question, $request->query('sib')),
             );
 
             return redirect()->route('student.practiceByQuestion.play');
@@ -499,5 +500,37 @@ class PracticeByQuestionController extends Controller
         }
 
         return response()->json(['statuses' => $out]);
+    }
+
+    /**
+     * SỬA 28/11 (khách: "lọc theo chuyên đề xong thì không có nút Bài trước / Bài tiếp theo; bấm thì phải theo thứ tự
+     * bài như đã lọc") — trang Luyện tập gửi kèm ?sib=<id,id,...> = danh sách bài ĐANG HIỆN theo đúng thứ tự (đã lọc
+     * chuyên đề, xếp theo sao…). Không tin danh sách: chỉ giữ câu thuộc kho luyện tập chung (đã phát hành, không
+     * thuộc sản phẩm, không nằm trong đề) — đúng phạm vi trang Luyện tập — và giữ nguyên thứ tự gửi lên.
+     * Không có / không hợp lệ → null (dùng danh sách mặc định như cũ).
+     *
+     * @return list<int>|null
+     */
+    private function publicSiblings(Question $question, mixed $raw): ?array
+    {
+        if ($question->product_id !== null || ! is_string($raw) || $raw === '' || strlen($raw) > 20000) {
+            return null;
+        }
+
+        $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', $raw)), fn ($v) => $v > 0)));
+        if (count($ids) < 2 || count($ids) > 3000 || ! in_array((int) $question->id, $ids, true)) {
+            return null;
+        }
+
+        $query = Question::query()
+            ->whereIn('id', $ids)
+            ->where('status', ContentStatus::Published->value)
+            ->whereNull('product_id');
+        \App\Support\PracticeQuestionPool::excludeExamQuestions($query);
+        $allowed = array_flip($query->pluck('id')->map(fn ($v) => (int) $v)->all());
+
+        $ordered = array_values(array_filter($ids, fn ($id) => isset($allowed[$id])));
+
+        return in_array((int) $question->id, $ordered, true) && count($ordered) > 1 ? $ordered : null;
     }
 }

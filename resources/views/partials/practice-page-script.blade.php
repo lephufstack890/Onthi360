@@ -133,6 +133,13 @@
                     const url = new URL(a.href, window.location.origin);
                     if (url.origin !== window.location.origin) { return; }
                     url.searchParams.set('return_url', this.returnTarget());
+                    // SỬA 28/11 — gửi kèm danh sách bài ĐANG HIỆN đúng thứ tự (đã lọc chuyên đề, xếp theo sao…) để hai nút
+                    // "Bài trước / Bài tiếp theo" ở màn làm bài đi theo đúng danh sách này.
+                    if (this.practiceMode === 'problems' && this.problemScope !== 'assigned') {
+                        const ids = this.filteredProblems.map((p) => p.id);
+                        if (ids.length > 1 && ids.length <= 3000) url.searchParams.set('sib', ids.join(','));
+                        else url.searchParams.delete('sib');
+                    }
                     a.href = url.pathname + url.search;
                 } catch (e) { /* bỏ qua — vẫn mở bài như cũ */ }
             },
