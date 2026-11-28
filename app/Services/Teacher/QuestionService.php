@@ -728,7 +728,11 @@ class QuestionService
         $newNames = array_filter(array_map('trim', explode(',', (string) ($data['new_tags'] ?? ''))), fn ($n) => $n !== '');
 
         foreach ($newNames as $name) {
-            $tagIds[] = $this->tags->findOrCreateByName($name)->id;
+            // SỬA 28/11 (khách) — chỉ gắn tag ĐÃ CÓ, tên chưa có trong danh sách thì bỏ qua, không tạo chuyên đề mới.
+            $existing = $this->tags->findExistingByName($name);
+            if ($existing !== null) {
+                $tagIds[] = $existing->id;
+            }
         }
 
         return array_values(array_unique($tagIds));

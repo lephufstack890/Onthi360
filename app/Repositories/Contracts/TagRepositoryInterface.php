@@ -39,6 +39,9 @@ interface TagRepositoryInterface extends BaseRepositoryInterface
     /** Trả về Tag có sẵn (khớp tên, không phân biệt hoa/thường) hoặc tạo mới nếu chưa có. */
     public function findOrCreateByName(string $name): Tag;
 
+    /** SỬA 28/11 — chỉ TÌM tag đã có (không tạo mới); không có thì null. Dùng cho form câu hỏi. */
+    public function findExistingByName(string $name): ?Tag;
+
     /**
      * SỬA 16/10 — id tag cho các tên đọc từ gói ZIP (taxonomy.tags/keywords): tên được chuẩn hoá CÓ DẤU
      * (App\Support\TagName) và khớp tag sẵn có không phân biệt dấu / hoa thường / gạch nối.

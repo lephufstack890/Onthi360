@@ -91,6 +91,29 @@ class TagRepository extends EloquentRepository implements TagRepositoryInterface
     }
 
     /**
+     * SỬA 28/11 (khách: "nhập câu hỏi: tag chuyên đề không có trong danh sách có sẵn thì KHÔNG tự thêm chuyên đề mới,
+     * chỉ dùng tag có sẵn") — chỉ TÌM tag đã có (không phân biệt hoa/thường; khớp cả bản có/không dấu theo TagName::key),
+     * không có thì trả null. Dùng cho ô "Tag mới" ở form câu hỏi. Tạo tag ở trang quản lí Tag vẫn dùng findOrCreateByName().
+     */
+    public function findExistingByName(string $name): ?Tag
+    {
+        $name = trim($name);
+        if ($name === '') {
+            return null;
+        }
+
+        $exact = Tag::query()->whereRaw('LOWER(name) = ?', [mb_strtolower($name, 'UTF-8')])->first();
+        if ($exact) {
+            return $exact;
+        }
+
+        $key = TagName::key($name);
+        $same = Tag::query()->get(['id', 'name'])->filter(fn (Tag $t) => TagName::key($t->name) === $key)->values();
+
+        return $same->first(fn (Tag $t) => TagName::hasMarks($t->name)) ?? $same->first();
+    }
+
+    /**
      * SỬA 16/10 (khách: "nhập câu hỏi / nhập đề bằng file ZIP thì tag có dấu, ví dụ 'nhập xuất', đừng kiểu 'nhap-xuat' —
      * tương tự toàn bộ trường hợp") — dùng cho MỌI chỗ nhập ZIP (Kho câu hỏi admin + giáo viên, bài tập trong tài liệu,
      * đề Luyện tập nhập ZIP). Mỗi tên: TagName::fromPackage() ("nhap-xuat" -> "nhập xuất"), rồi so theo TagName::key():
@@ -127,9 +150,10 @@ class TagRepository extends EloquentRepository implements TagRepositoryInterface
                 $tag = $same->first();
             }
 
+            // SỬA 28/11 (khách: "tag chuyên đề không có trong danh sách có sẵn thì không tự động thêm chuyên đề mới, chỉ
+            // dùng những tag có sẵn") — tên tag trong gói ZIP chưa có trong danh sách thì BỎ QUA, không tạo tag mới nữa.
             if (! $tag) {
-                $tag = Tag::create(['name' => mb_substr($name, 0, 120)]);
-                $all->push($tag);
+                continue;
             }
 
             $ids[] = $tag->id;

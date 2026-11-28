@@ -1755,8 +1755,13 @@ class ContentService
 
         $newNames = array_filter(array_map('trim', explode(',', (string) ($data['new_tags'] ?? ''))), fn ($n) => $n !== '');
 
+        // SỬA 28/11 (khách: "chỉ dùng tag chuyên đề có sẵn, đừng tự động thêm mới") — ô "Tag mới" chỉ gắn tag ĐÃ CÓ
+        // (khớp tên không phân biệt hoa/thường, có/không dấu); tên chưa có trong danh sách thì bỏ qua, không tạo tag mới.
         foreach ($newNames as $name) {
-            $tagIds[] = $this->tags->findOrCreateByName($name)->id;
+            $existing = $this->tags->findExistingByName($name);
+            if ($existing !== null) {
+                $tagIds[] = $existing->id;
+            }
         }
 
         return array_values(array_unique($tagIds));
