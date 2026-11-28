@@ -47,10 +47,10 @@
     .gz-tab svg { width: 15px; height: 15px; }
     .gz-tab.is-on { background: #fff; color: #123B68; box-shadow: 0 2px 8px rgba(28, 91, 121, .12); }
 </style>
-            <div class="qe-hero-gap" x-data="{ zk: @js(request('nhap') === 'pho-thong' || $errors->has('general_zip') || $errors->has('general_form') ? 'general' : 'code') }">
+            <div class="qe-hero-gap" x-data="{ zk: 'code' }">
                 <div class="gz-tabs" role="tablist" aria-label="Loại bài nhập từ ZIP">
                     <button type="button" class="gz-tab" :class="zk === 'code' && 'is-on'" @click="zk = 'code'; $dispatch('gz-tab', 'code')"><x-lucide name="code-2" /> Lập trình / câu lẻ</button>
-                    <button type="button" class="gz-tab" :class="zk === 'general' && 'is-on'" @click="zk = 'general'; $dispatch('gz-tab', 'general')"><x-lucide name="list-checks" /> Phổ thông (1 bài nhiều câu)</button>
+                    {{-- SỬA 28/11 (khách: "ẩn đi") — ẩn tab "Phổ thông (1 bài nhiều câu)"; chỉ còn nhập Lập trình / câu lẻ. --}}
                 </div>
                 <div x-show="zk === 'general'" x-cloak>
                     @include('partials.general-zip-upload', ['gzAction' => route('admin.content.generalSets.zipImport'), 'gzNote' => 'Bài tạo ra là đề Luyện tập (Nháp) — kiểm tra, phát hành các câu rồi phát hành bài là hiện ở Luyện tập > Phổ thông.'])
