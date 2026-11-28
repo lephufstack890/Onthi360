@@ -124,7 +124,17 @@
         @include('partials.toast-flash', ['type' => 'error', 'message' => implode(' ', $errors->all())])
     @endif
 
-    <nav class="apx-tabs" aria-label="Nhóm nội dung">
+    {{-- SỬA 28/11 (khách: "chia bố cục thanh tab cho đẹp") — 6 tab chia đều 1 hàng, chữ không xuống dòng, số đếm gọn;
+         màn hẹp tự chia 3 cột / 2 cột. --}}
+    <style>
+        nav.apx-tabs.akt { display: grid !important; grid-template-columns: repeat({{ max(1, count($tabs)) }}, minmax(0, 1fr)); gap: 6px; padding: 6px; }
+        nav.apx-tabs.akt .apx-tab { display: flex; min-width: 0; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; min-height: 48px; white-space: nowrap; font-size: 14px; }
+        nav.apx-tabs.akt .apx-tab > span { flex-shrink: 0; min-width: 28px; padding: 2px 8px; border-radius: 999px; font-size: 12px; text-align: center; }
+        @media (max-width: 1280px) { nav.apx-tabs.akt .apx-tab { font-size: 13px; padding: 0 8px; gap: 6px; } }
+        @media (max-width: 1024px) { nav.apx-tabs.akt { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 560px) { nav.apx-tabs.akt { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    </style>
+    <nav class="apx-tabs akt" aria-label="Nhóm nội dung">
         @foreach ($tabs as $t)
             <a href="{{ $t['href'] }}" class="apx-tab {{ ($t['active'] ?? false) ? 'is-on' : '' }}" @if ($t['active'] ?? false) aria-current="page" @endif>{{ $t['label'] }}@isset($t['count'])<span>{{ $t['count'] }}</span>@endisset</a>
         @endforeach
