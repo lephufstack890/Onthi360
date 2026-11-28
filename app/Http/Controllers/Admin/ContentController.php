@@ -62,6 +62,8 @@ class ContentController extends Controller
             // còn là ô lọc. Không có hoặc giá trị lạ -> tab "Bài chung" (tab đầu tiên, SỬA 9/10).
             'in_exam' => in_array($request->query('in_exam'), ['used', 'unused'], true) ? $request->query('in_exam') : 'unused',
             'q' => $request->query('q') ?: null,
+            // SỬA 28/11 — tab Đề thi lập trình (coding, mặc định) / Đề thi trắc nghiệm (quiz).
+            'exam_kind' => $request->query('exam_kind') === 'quiz' ? 'quiz' : 'coding',
         ];
 
         // SỬA 7/10 (khách: "quá 10 item thì phân trang") — số trang lấy từ ?page=, mặc định 1;

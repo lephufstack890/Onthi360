@@ -285,13 +285,27 @@ class ContentService
         $generalSetSubjects = \App\Services\GeneralSetBankService::countsBySubject();
         $generalSetTotal = array_sum($generalSetSubjects);
         $unusedCount = $this->questions->countAllFiltered(['in_exam' => 'unused']) + $generalSetTotal;
+        // SỬA 28/11 (khách: "đổi tab Đề thi thành Đề thi lập trình, thêm tab Đề thi trắc nghiệm cho dễ quản lý") — tách
+        // theo việc đề có câu LẬP TRÌNH (câu coding trong đề hoặc bài lập trình của đề PDF) hay không. Cùng tab=assessments,
+        // phân biệt bằng exam_kind = coding | quiz. Số đếm = tổng đề (như cũ) chia theo tập đề có lập trình.
+        $examKind = ($filters['exam_kind'] ?? 'coding') === 'quiz' ? 'quiz' : 'coding';
+        $codingExamIds = $this->codingAssessmentIdSet();
+        $examCodingCount = Assessment::supportsPracticeKind()
+            ? Assessment::query()->where(fn ($q) => $q->whereNull('practice_kind')->orWhere('practice_kind', '!=', Assessment::PRACTICE_KIND_GENERAL))
+                ->when(\App\Services\ExamVariantService::ready(), fn ($q) => $q->whereNull('variant_of_id'))
+                ->whereIn('id', array_keys($codingExamIds) ?: [0])
+                ->count()
+            : $this->assessments->query()->whereIn('id', array_keys($codingExamIds) ?: [0])->count();
+        $examQuizCount = max(0, (int) $counts['assessments'] - $examCodingCount);
+
         $tabs = [
             ['label' => 'Bài chung', 'href' => route('admin.content.index', ['tab' => 'questions', 'in_exam' => 'unused']), 'active' => $tab === 'questions' && $inExamTab === 'unused', 'count' => $unusedCount],
             ['label' => 'Bài của đề', 'href' => route('admin.content.index', ['tab' => 'questions', 'in_exam' => 'used']), 'active' => $tab === 'questions' && $inExamTab === 'used', 'count' => $usedCount],
             // SỬA 27/10 (khách: "thêm tab Bài của tài liệu: bài tập của sách, chuyên đề, bộ đề") — dữ liệu & bộ lọc ở
             // App\Services\Admin\MaterialExerciseIndexService (ContentController::index() ghép vào khi mở tab này).
             ['label' => 'Bài của tài liệu', 'href' => route('admin.content.index', ['tab' => 'material_exercises']), 'active' => $tab === 'material_exercises', 'count' => rescue(fn () => app(\App\Services\Admin\MaterialExerciseIndexService::class)->count(), null)],
-            ['label' => 'Đề thi', 'href' => route('admin.content.index', ['tab' => 'assessments']), 'active' => $tab === 'assessments', 'count' => $counts['assessments']],
+            ['label' => 'Đề thi lập trình', 'href' => route('admin.content.index', ['tab' => 'assessments', 'exam_kind' => 'coding']), 'active' => $tab === 'assessments' && $examKind === 'coding', 'count' => $examCodingCount],
+            ['label' => 'Đề thi trắc nghiệm', 'href' => route('admin.content.index', ['tab' => 'assessments', 'exam_kind' => 'quiz']), 'active' => $tab === 'assessments' && $examKind === 'quiz', 'count' => $examQuizCount],
             // ['label' => 'Câu hỏi chờ rà soát (OCR)', 'href' => route('admin.content.index', ['tab' => 'drafts']), 'active' => $tab === 'drafts', 'count' => $counts['drafts']],
             ['label' => 'Tag/Chuyên đề', 'href' => route('admin.content.index', ['tab' => 'tags']), 'active' => $tab === 'tags', 'count' => $counts['tags']],
         ];
@@ -423,6 +437,9 @@ class ContentService
                 ];
             })->all();
 
+            // SỬA 28/11 — tab Đề thi lập trình / Đề thi trắc nghiệm.
+            $rows = array_values(array_filter($rows, fn ($r) => isset($codingExamIds[$r['id']]) === ($examKind === 'coding')));
+
             // SỬA 27/10 (khách: "thêm tìm kiếm theo tên đề thi") — lọc theo tên đề, không phân biệt hoa/thường và
             // có dấu/không dấu ("hung yen" vẫn ra "HƯNG YÊN"). Lọc trên danh sách đã lấy (tối đa 500 đề) nên không đổi truy vấn.
             if (($kw = self::searchKey((string) ($filters['q'] ?? ''))) !== '') {
@@ -474,10 +491,12 @@ class ContentService
                 // SỬA 8/9 (3) — tab Câu hỏi hiện tổng ĐÃ LỌC, không phải tổng toàn kho.
                 $tab === 'questions' => $filteredTotal ?? count($rows),
                 $tab === 'assessments' && ! empty($filters['q']) => count($rows),
+                $tab === 'assessments' => $examKind === 'quiz' ? $examQuizCount : $examCodingCount,
                 default => $counts[$tab] ?? count($rows),
             },
             // SỬA 8/9 (3) — dữ liệu dựng thanh bộ lọc ở admin/content/index.blade.php.
             'filters' => [
+                'exam_kind' => $examKind, // SỬA 28/11 — tab Đề thi lập trình / trắc nghiệm
                 'subject' => $filters['subject'] ?? null,
                 'grade' => $filters['grade'] ?? null,
                 // SỬA 1/10 — 2 ô lọc mới, xem QuestionRepository::applyQuestionBankFilters().
@@ -1747,6 +1766,33 @@ class ContentService
         } catch (\Throwable $e) {
             report($e);
         }
+    }
+
+    /**
+     * SỬA 28/11 — id các đề có câu LẬP TRÌNH (câu coding trong đề, hoặc bài lập trình của đề PDF), dạng [id => true].
+     *
+     * @return array<int, true>
+     */
+    private function codingAssessmentIdSet(): array
+    {
+        try {
+            $ids = \App\Models\AssessmentItem::query()
+                ->whereHas('question', fn ($q) => $q->where('type', 'coding'))
+                ->distinct()
+                ->pluck('assessment_id')
+                ->all();
+        } catch (\Throwable $e) {
+            report($e);
+            $ids = [];
+        }
+
+        try {
+            $ids = array_merge($ids, Assessment::query()->has('codingItems')->pluck('id')->all());
+        } catch (\Throwable $e) {
+            // bảng bài lập trình của đề PDF chưa có — bỏ qua
+        }
+
+        return array_fill_keys(array_map('intval', $ids), true);
     }
 
     private function resolveTagIds(array $data): array

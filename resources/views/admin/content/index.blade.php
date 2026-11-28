@@ -136,6 +136,7 @@
             <div class="akx-pad">
                 <form method="GET" action="{{ route('admin.content.index') }}" class="akx-form">
                     <input type="hidden" name="tab" value="assessments">
+                    <input type="hidden" name="exam_kind" value="{{ $filters['exam_kind'] ?? 'coding' }}">{{-- SỬA 28/11 --}}
                     <div class="akx-grow">
                         <label class="akx-lbl" for="filter-assess-q">Tìm theo tên đề thi</label>
                         <div class="acx-search">
@@ -146,7 +147,7 @@
                     </div>
                     <button type="submit" class="acx-btn acx-btn--primary">Tìm</button>
                     @if (($filters['q'] ?? '') !== '')
-                        <a href="{{ route('admin.content.index', ['tab' => 'assessments']) }}" class="acx-btn">Xoá tìm</a>
+                        <a href="{{ route('admin.content.index', ['tab' => 'assessments', 'exam_kind' => $filters['exam_kind'] ?? 'coding']) }}" class="acx-btn">Xoá tìm</a>
                     @endif
                 </form>
             </div>
