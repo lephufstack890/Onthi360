@@ -760,12 +760,12 @@
                                                 <form method="POST" action="{{ $r['moveHref'] }}" class="inline">
                                                     @csrf
                                                     <input type="hidden" name="direction" value="up">
-                                                    <button type="submit" class="akx-mv__btn" title="Đưa đề lên trên" @disabled($r['moveFirst'] ?? false)>↑</button>
+                                                    <button type="submit" class="akx-mv__btn" title="Đưa đề lên trên" aria-label="Đưa đề lên trên" @disabled($r['moveFirst'] ?? false)><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
                                                 </form>
                                                 <form method="POST" action="{{ $r['moveHref'] }}" class="inline">
                                                     @csrf
                                                     <input type="hidden" name="direction" value="down">
-                                                    <button type="submit" class="akx-mv__btn" title="Đưa đề xuống dưới" @disabled($r['moveLast'] ?? false)>↓</button>
+                                                    <button type="submit" class="akx-mv__btn" title="Đưa đề xuống dưới" aria-label="Đưa đề xuống dưới" @disabled($r['moveLast'] ?? false)><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg></button>
                                                 </form>
                                             </span>
                                         @endif
@@ -876,6 +876,16 @@
         </div>{{-- /#akx-results --}}
     @endif
 
+    {{-- SỬA 29/11 (khách: "mũi tên nhỏ xíu, làm cho dễ bấm") — nút ↑↓ thứ tự đề trắc nghiệm; style để NGOÀI khối chỉ-tab-câu-hỏi. --}}
+    <style>
+        .akx-mv{display:inline-flex;gap:6px;margin-bottom:6px}
+        .akx-mv form{margin:0}
+        .akx-mv__btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:36px;padding:0;border:1px solid #cfe0ea;border-radius:10px;background:#fff;color:#126f91;cursor:pointer;transition:background .15s,border-color .15s}
+        .akx-mv__btn svg{width:20px;height:20px}
+        .akx-mv__btn:hover:not(:disabled){background:#eaf5f8;border-color:#7fb6ca}
+        .akx-mv__btn:disabled{opacity:.35;cursor:not-allowed}
+    </style>
+
     @if ($isQuestions)
         {{-- SỬA 7/10 — style riêng (server không build Vite lại nên không dùng class Tailwind mới). --}}
         <style>
@@ -889,10 +899,6 @@
             .oi-ord__in::-webkit-outer-spin-button,.oi-ord__in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
             .oi-ord__in:focus{outline:2px solid #bfdbfe;border-color:#3b82f6}
             .oi-ord__in.is-set{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}
-            .akx-mv{display:inline-flex;gap:4px;margin-right:6px}
-            .akx-mv__btn{width:28px;height:28px;border:1px solid #cfe0ea;border-radius:8px;background:#fff;color:#126f91;font-size:14px;font-weight:700;line-height:1;cursor:pointer}
-            .akx-mv__btn:hover:not(:disabled){background:#eaf5f8;border-color:#9dc8d7}
-            .akx-mv__btn:disabled{opacity:.35;cursor:not-allowed}
             .oi-ord__top{height:auto;padding:0;border:0;background:transparent;color:#2563eb;border-radius:0;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;margin-left:0}
             .oi-ord__top::before{content:"\2191";margin-right:4px}
             .oi-ord__down::before{content:"\2193"}
