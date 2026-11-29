@@ -973,18 +973,19 @@
 
         {{-- [HOME-10B] LUYỆN THI SAT — SỬA 7/10 theo source mới (HomePage.jsx): dải liên kết sang
              sat.onthi360.vn, cùng dạng với dải phần mềm phụ huynh [HOME-06D] ở trên. --}}
-        @php $satPrepUrl = 'https://sat.onthi360.vn'; @endphp
+        {{-- SỬA 29/11 (khách: "đổi thành luyện thi toán, click sang https://toan.onthi360.vn/ target blank") --}}
+        @php $satPrepUrl = 'https://toan.onthi360.vn/'; @endphp
         <section data-section="HOME-10B-SAT" aria-labelledby="sat-prep-title" class="parent-software-wide">
             <div class="parent-software-wide__intro">
-                <p class="type-meta">Chinh phục mục tiêu SAT</p>
-                <h3 id="sat-prep-title" class="type-section-title">Luyện thi SAT</h3>
-                <p class="type-body">Ôn tập kiến thức, rèn tư duy và luyện đề để tự tin chuẩn bị cho kỳ thi SAT.</p>
+                <p class="type-meta">Chinh phục môn Toán</p>
+                <h3 id="sat-prep-title" class="type-section-title">Luyện thi Toán</h3>
+                <p class="type-body">Ôn tập kiến thức, rèn tư duy và luyện đề để tự tin chinh phục các kỳ thi môn Toán.</p>
             </div>
             <div class="parent-software-wide__action">
-                <p class="type-meta">Khám phá không gian luyện thi SAT</p>
+                <p class="type-meta">Khám phá không gian luyện thi Toán</p>
                 <a href="{{ $satPrepUrl }}" target="_blank" rel="noopener noreferrer"
-                   class="parent-software-wide__link">Luyện thi SAT <x-lucide name="chevron-right" class="ml-1 h-3.5 w-3.5" /></a>
-                <p class="parent-software-wide__meta">sat.onthi360.vn</p>
+                   class="parent-software-wide__link">Luyện thi Toán <x-lucide name="chevron-right" class="ml-1 h-3.5 w-3.5" /></a>
+                <p class="parent-software-wide__meta">toan.onthi360.vn</p>
             </div>
         </section>
 
