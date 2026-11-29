@@ -59,6 +59,7 @@
             selectedExamType: 'all',
             // SỬA 12/10 — ô lọc "Khối": 'all' | 'thcs' | 'thpt' | 'khac'.
             selectedExamLevel: 'all',
+            selectedExamGrade: 'all', // SỬA 29/11 — lọc Lớp (chỉ tab Đề thi trắc nghiệm)
             // SỬA 2/10 — ô sắp xếp đề của bản mẫu mới: 'default' | 'attempts' | 'newest'.
             examSort: 'default',
             // SỬA 8/10 — sắp xếp bảng bài tập theo Chuyên đề / Độ khó / Tỷ lệ AC như PracticeSortButton
@@ -87,7 +88,7 @@
                 this.$watch('examSort', () => { this.examPageIndex = 1; });
 
                 // Mọi thay đổi trang/bộ lọc đều ghi lên URL (replaceState — không thêm mục vào lịch sử).
-                ['problemPageIndex', 'examPageIndex', 'activeTab', 'selectedTopic', 'selectedDifficulty', 'selectedExamType', 'selectedExamLevel', 'onlyUndone', 'searchQuery', 'selectedExamProvince', 'examSort']
+                ['problemPageIndex', 'examPageIndex', 'activeTab', 'selectedTopic', 'selectedDifficulty', 'selectedExamType', 'selectedExamLevel', 'selectedExamGrade', 'onlyUndone', 'searchQuery', 'selectedExamProvince', 'examSort']
                     .forEach((key) => this.$watch(key, () => this.syncUrl()));
                 // SỬA 29/10 — nhớ ngay địa chỉ đang xem (để nút Quay lại ở trang đề / lịch sử nộp về đúng chỗ).
                 this.syncUrl();
@@ -103,6 +104,7 @@
                     if (this.practiceMode === 'exams') {
                         const t = q.get('etype'); if (t) { this.selectedExamType = t; }
                         const lv = q.get('elevel'); if (lv) { this.selectedExamLevel = lv; }
+                        const eg = q.get('egrade'); if (eg) { this.selectedExamGrade = eg; }
                         // SỬA 29/10 — giữ cả tỉnh/thành + cách sắp xếp đề.
                         const pv = q.get('eprov'); if (pv) { this.selectedExamProvince = pv; }
                         const so = q.get('esort'); if (so) { this.examSort = so; }
@@ -198,6 +200,7 @@
                     put('undone', !exams && this.onlyUndone ? '1' : '', '');
                     put('etype', exams ? this.selectedExamType : '', 'all');
                     put('elevel', exams ? this.selectedExamLevel : '', 'all');
+                    put('egrade', exams && this.examKind === 'quiz' ? this.selectedExamGrade : '', 'all');
                     put('eprov', exams ? this.selectedExamProvince : '', 'all');
                     put('esort', exams ? this.examSort : '', 'default');
                     put('q', this.searchQuery.trim(), '');
@@ -476,6 +479,7 @@
                 this.examAssignStatus = 'all';
                 this.selectedExamType = 'all';
                 this.selectedExamLevel = 'all';
+                this.selectedExamGrade = 'all';
                 this.searchQuery = '';
                 this.examPageIndex = 1;
             },
@@ -548,7 +552,7 @@
                 const q = this.searchQuery.trim().toLowerCase();
                 const assignedView = this.examScope === 'assigned';
                 const memoKey = [this.examScope, this.examAssignStatus, this.selectedExamType, this.selectedExamLevel,
-                    this.selectedExamProvince, q, this.examSort, this.examKind].join('\u0001');
+                    this.selectedExamProvince, q, this.examSort, this.examKind, this.selectedExamGrade].join('\u0001');
                 if (memo.examKey === memoKey) { return memo.examList; }
                 memo.examKey = memoKey;
                 memo.examList = this.computeFilteredExams(q, assignedView);
@@ -568,7 +572,9 @@
                     const matchSearch = !q || e.search.includes(q);
                     // SỬA 26/11 — tab Đề thi lập trình: đề có câu lập trình; tab Đề thi trắc nghiệm: đề phổ thông (không có câu lập trình).
                     const matchKind = assignedView || (this.examKind === 'quiz' ? !e.hasCoding : !!e.hasCoding);
-                    return matchScope && matchAssign && matchType && matchLevel && matchProvince && matchSearch && matchKind;
+                    // SỬA 29/11 — lọc Lớp chỉ áp dụng ở tab Đề thi trắc nghiệm (tab Đề thi lập trình giữ nguyên).
+                    const matchGrade = assignedView || this.examKind !== 'quiz' || this.selectedExamGrade === 'all' || String(e.grade || '') === String(this.selectedExamGrade);
+                    return matchScope && matchAssign && matchType && matchLevel && matchProvince && matchSearch && matchKind && matchGrade;
                 });
 
                 if (assignedView) {
@@ -586,6 +592,12 @@
 
                 if (this.examSort === 'title') {
                     return [...list].sort((a, b) => a.title.localeCompare(b.title, 'vi'));
+                }
+
+                // SỬA 29/11 — tab Đề thi trắc nghiệm: mặc định theo thứ tự hiển thị admin chỉnh (đề chưa xếp đứng sau).
+                if (this.examKind === 'quiz') {
+                    const k = (e) => (e.displayOrder > 0 ? e.displayOrder : Number.MAX_SAFE_INTEGER);
+                    return [...list].sort((a, b) => (k(a) - k(b)) || (a.order - b.order));
                 }
 
                 return list;

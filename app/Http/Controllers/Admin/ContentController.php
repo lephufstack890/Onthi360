@@ -261,6 +261,14 @@ class ContentController extends Controller
     }
 
     /** SỬA 4/10 — xoá đề thi + 4 tệp của nó (đề, lời giải, bản xem trước, ảnh bìa). */
+    /** SỬA 29/11 — nút ↑↓ chỉnh thứ tự hiển thị đề ở tab Đề thi trắc nghiệm. */
+    public function assessmentsMove(Request $request, Assessment $assessment): RedirectResponse
+    {
+        $this->contentService->assessmentMove($assessment, $request->input('direction') === 'up' ? 'up' : 'down');
+
+        return back();
+    }
+
     public function assessmentsDestroy(Assessment $assessment): RedirectResponse
     {
         // SỬA 3/11 (khách: "xoá đề là xoá luôn câu hỏi trong đề và mọi file") — xem ContentService::assessmentDestroyWithContent().
@@ -918,6 +926,7 @@ class ContentController extends Controller
             'rating_count' => ['nullable', 'integer', 'min:1', 'max:1000000', 'required_with:rating_score'],
             'exam_category' => ['nullable', 'string', 'max:30'],
             'exam_level' => ['nullable', 'string', 'max:10'], // SỬA 12/10 — khối THCS/THPT/Khác, xem App\Support\ExamLevel
+            'grade_level' => ['nullable', 'integer', 'between:6,12'], // SỬA 29/11 — lớp của đề (không bắt buộc)
             // SỬA 2/10 lần 3 — BẢN XEM TRƯỚC: một tệp PDF do người ra đề tải lên. Không nhận
             // preview_page_from/to ở form này (đó là của màn "Quản lý đề PDF") — xem ghi chú
             // trong partials/assessment-detail-fields.
@@ -1117,6 +1126,7 @@ class ContentController extends Controller
             'rating_count' => ['nullable', 'integer', 'min:1', 'max:1000000', 'required_with:rating_score'],
             'exam_category' => ['nullable', 'string', 'max:30'],
             'exam_level' => ['nullable', 'string', 'max:10'], // SỬA 12/10 — khối THCS/THPT/Khác, xem App\Support\ExamLevel
+            'grade_level' => ['nullable', 'integer', 'between:6,12'], // SỬA 29/11 — lớp của đề (không bắt buộc)
             // SỬA 2/10 lần 3 — BẢN XEM TRƯỚC: một tệp PDF do người ra đề tải lên. Không nhận
             // preview_page_from/to ở form này (đó là của màn "Quản lý đề PDF") — xem ghi chú
             // trong partials/assessment-detail-fields.

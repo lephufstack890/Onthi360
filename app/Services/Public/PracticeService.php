@@ -48,7 +48,7 @@ class PracticeService
      * trong đề luyện tập. Không đổi số thì sau khi lên mã mới, bản cũ trong cache vẫn được
      * phục vụ cho tới khi hết 60 giây — khách mở trang ngay sẽ tưởng chưa sửa gì.
      */
-    private const CACHE_VERSION = 'v10'; // SỬA 16/11 — tag chính đứng đầu (question_tag.is_primary)
+    private const CACHE_VERSION = 'v12'; // SỬA 29/11 — thêm lớp của đề (gradeLevel); v10: tag chính đứng đầu
     // (v9)  // SỬA 12/11 — practiceTags kèm 'kind' (loại tag) // SỬA 23/10 — thêm nhóm Cuộc thi "Tuyển sinh vào lớp 10" (ExamCategory); v7: topicLabels
 
     /**
@@ -307,6 +307,8 @@ class PracticeService
             // SỬA 12/10 — nhóm LỌC cho ô "Cuộc thi" (mã cũ gom về 4 mục cố định) và ô "Khối" (chưa chọn = Khác).
             'categoryGroup' => \App\Support\ExamCategory::filterGroup($a->exam_category),
             'level' => \App\Support\ExamLevel::filterGroup($a->exam_level),
+            'displayOrder' => (int) ($a->display_order ?? 0), // SỬA 29/11 — thứ tự hiển thị (tab Đề thi trắc nghiệm)
+            'gradeLevel' => $a->grade_level ?? null, // SỬA 29/11 — lớp của đề (lọc "Lớp" ở tab Đề thi trắc nghiệm)
             'levelLabel' => $a->examLevelLabel(),
             'categoryLabel' => $a->examCategoryLabel(),
             // SỬA 7/10 (khách: "thiếu Độ khó, số sao đánh giá, tỉnh thành khu vực") — theo

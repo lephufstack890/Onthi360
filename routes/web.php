@@ -1036,6 +1036,8 @@ Route::middleware(['auth'])->group(function () {
         // tệp trên đĩa. Service từ chối khi đã có người làm hoặc đang nằm trong đề/cuộc thi.
         Route::delete('content/questions/{question}', [AdminContentController::class, 'questionsDestroy'])->name('content.questions.destroy');
         Route::delete('content/assessments/{assessment}', [AdminContentController::class, 'assessmentsDestroy'])->name('content.assessments.destroy');
+        // SỬA 29/11 — nút ↑↓ thứ tự hiển thị đề trắc nghiệm.
+        Route::post('content/assessments/{assessment}/move', [AdminContentController::class, 'assessmentsMove'])->name('content.assessments.move');
 
         // SỬA 24/8 — "Nhập từ gói ZIP" (OT360-QPACK) cho câu hỏi lập trình: xem
         // Admin\ContentService::questionStoreFromZipPackage() + questionAttachmentInfo().

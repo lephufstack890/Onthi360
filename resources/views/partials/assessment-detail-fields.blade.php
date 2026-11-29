@@ -113,6 +113,19 @@
             </x-ws.select>
             <p class="mt-1 text-xs text-slate-400">Hiện ở ô lọc "Khối" ngoài trang Luyện tập.</p>
         </div>
+        {{-- SỬA 29/11 (khách: "thêm field lớp để chọn khi tạo đề và sửa đề, có thể chọn hoặc không") — không bắt buộc. --}}
+        @if (\App\Models\Assessment::supportsGradeLevel())
+            <div>
+                <label class="mb-1 block text-[13px] font-medium text-slate-600" for="grade_level">Lớp <span class="font-normal text-slate-400">(không bắt buộc)</span></label>
+                <x-ws.select id="grade_level" name="grade_level">
+                    <option value="">— Không chọn lớp —</option>
+                    @foreach (range(6, 12) as $g)
+                        <option value="{{ $g }}" @selected((string) old('grade_level', $assessment?->grade_level) === (string) $g)>Lớp {{ $g }}</option>
+                    @endforeach
+                </x-ws.select>
+                <p class="mt-1 text-xs text-slate-400">Hiện ở ô lọc "Lớp" của tab Đề thi trắc nghiệm ngoài trang Luyện tập.</p>
+            </div>
+        @endif
     </div>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">

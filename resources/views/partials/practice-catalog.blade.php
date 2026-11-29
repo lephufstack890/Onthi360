@@ -298,8 +298,10 @@
             'catGroup' => $it['categoryGroup'] ?? 'khac',
             'hasCoding' => (bool) ($it['hasCoding'] ?? false), // SỬA 26/11 — tách tab Đề thi lập trình / Đề thi trắc nghiệm
             'level' => $it['level'] ?? 'khac',
+            'grade' => isset($it['gradeLevel']) && $it['gradeLevel'] !== null ? (string) $it['gradeLevel'] : '', // SỬA 29/11
             'attempts' => (int) $it['attemptCount'],
             'order' => $loopOrder++,
+            'displayOrder' => (int) ($it['displayOrder'] ?? 0), // SỬA 29/11
             'title' => mb_strtolower(trim($it['title'])),
             'search' => mb_strtolower(trim($it['title'].' '.($it['subtitle'] ?? '').' '.($it['examCode'] ?? ''))),
             // SỬA 7/10 — bộ lọc tỉnh/thành + 2 tab "Tất cả đề" / "Đề được giao".
@@ -1101,7 +1103,9 @@
                            class="min-h-10 w-full min-w-0 rounded-xl border border-[#DDEAF0] bg-[#F8FAFB] py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-[#6B8295] focus:border-[#9DC8D7] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#EAF5F8]">
                 </span>
             </label>
-            <div class="oi-exam-filter-selects">
+            {{-- SỬA 29/11 (khách: "tab đề thi trắc nghiệm thêm lọc theo lớp; tab đề thi lập trình giữ nguyên") --}}
+            <style>@media (min-width: 1024px) { .oi-exam-filter-selects.has-grade { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; } }</style>
+            <div class="oi-exam-filter-selects" :class="examKind === 'quiz' && 'has-grade'">
                 <label class="block min-w-0">
                     <span class="oi-field-label">Tỉnh/thành</span>
                     <select aria-label="Tỉnh/thành" x-model="selectedExamProvince" @change="examPageIndex = 1" class="oi-select">
@@ -1132,10 +1136,19 @@
                         @endforeach
                     </select>
                 </label>
+                <label class="block min-w-0" x-show="examKind === 'quiz'" x-cloak>
+                    <span class="oi-field-label">Lớp</span>
+                    <select aria-label="Lớp" x-model="selectedExamGrade" @change="examPageIndex = 1" class="oi-select">
+                        <option value="all">Tất cả lớp</option>
+                        @foreach (range(6, 12) as $g)
+                            <option value="{{ $g }}">Lớp {{ $g }}</option>
+                        @endforeach
+                    </select>
+                </label>
                 <label class="block min-w-0">
                     <span class="oi-field-label">Sắp xếp</span>
                     <select aria-label="Sắp xếp đề thi" x-model="examSort" class="oi-select">
-                        <option value="default">Mới nhất trước</option>
+                        <option value="default" x-text="examKind === 'quiz' ? 'Thứ tự hiển thị' : 'Mới nhất trước'">Mới nhất trước</option>
                         <option value="attempts">Nhiều lượt làm nhất</option>
                         <option value="title">Tên đề A → Z</option>
                     </select>
@@ -1149,7 +1162,7 @@
                 <x-lucide name="file-text" class="h-3.5 w-3.5 text-[#2D7FA3]" />
                 <span><b class="text-[#45657D]" x-text="filteredExams.length"></b> / {{ collect($items)->where('inCatalog', true)->count() }} đề phù hợp</span>
             </p>
-            <button type="button" x-show="searchQuery || selectedExamProvince !== 'all' || selectedExamType !== 'all' || selectedExamLevel !== 'all'" x-cloak @click="resetExamFilters()"
+            <button type="button" x-show="searchQuery || selectedExamProvince !== 'all' || selectedExamType !== 'all' || selectedExamLevel !== 'all' || selectedExamGrade !== 'all'" x-cloak @click="resetExamFilters()"
                     class="min-h-9 rounded-lg px-2.5 text-[11px] font-semibold text-[#126F91] hover:bg-[#EAF5F8]">Xóa bộ lọc</button>
         </div>
 

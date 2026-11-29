@@ -35,7 +35,7 @@ class Assessment extends Model
         'guide_pdf_path', 'guide_pdf_original_name', 'sample_pdf_path', 'sample_pdf_original_name',
         // SỬA 2/10 — 6 trường mô tả đề cho màn chi tiết + thẻ đề ngoài trang công khai, xem
         // migration add_detail_fields_to_assessments_table.
-        'subtitle', 'author', 'province', 'academic_year', 'exam_category', 'exam_level', 'cover_image_path',
+        'subtitle', 'author', 'province', 'academic_year', 'exam_category', 'exam_level', 'grade_level', 'cover_image_path',
         // SỬA 7/10 — độ khó 1-5 của đề (cùng thang với câu hỏi), xem migration
         // add_difficulty_and_ratings_to_assessments.
         'difficulty_level',
@@ -195,6 +195,22 @@ class Assessment extends Model
     public const PRACTICE_KIND_GENERAL = 'general';
 
     /** SỬA 3/11 — máy chủ đã chạy migration add_practice_kind_to_assessments chưa (chưa thì mọi thứ chạy như cũ). */
+    /** SỬA 29/11 — đã chạy migration add_grade_level_to_assessments chưa (chưa thì bỏ qua ô Lớp, mọi thứ chạy như cũ). */
+    public static function supportsGradeLevel(): bool
+    {
+        static $has = null;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('assessments', 'grade_level');
+    }
+
+    /** SỬA 29/11 — đã chạy migration add_display_order_to_assessments chưa (thứ tự hiển thị đề trắc nghiệm). */
+    public static function supportsDisplayOrder(): bool
+    {
+        static $has = null;
+
+        return $has ??= \Illuminate\Support\Facades\Schema::hasColumn('assessments', 'display_order');
+    }
+
     public static function supportsPracticeKind(): bool
     {
         static $has = null;

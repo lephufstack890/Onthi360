@@ -432,6 +432,7 @@ class ContentService
                     'variantCount' => isset($vxCounts[$a->id]) ? (int) $vxCounts[$a->id] + 1 : 0,
                     'variantOf' => $vxReady && $a->variant_of_id ? (int) $a->variant_of_id : null,
                     'variantCode' => $vxReady ? $a->variant_code : null,
+                    'examOrder' => (int) ($a->display_order ?? 0), // SỬA 29/11 — thứ tự hiển thị (tab Đề thi trắc nghiệm)
                     // SỬA 3/11 (khách: "xoá đề là xoá luôn câu hỏi trong đề và mọi file") — xem assessmentDestroyWithContent().
                     'deleteLabel' => 'Xoá vĩnh viễn đề này cùng TOÀN BỘ câu hỏi trong đề (kèm đề bài, lời giải, ảnh, bộ test), file PDF, ảnh bìa và mọi lượt làm của học sinh? Câu nào còn nằm trong đề khác thì giữ lại. Không thể khôi phục.',
                 ];
@@ -447,6 +448,20 @@ class ContentService
             } else {
                 // SỬA 3/11 — không tìm kiếm thì chỉ hiện ĐỀ GỐC của mỗi nhóm mã đề (tìm theo tên thì vẫn ra cả mã con).
                 $rows = array_values(array_filter($rows, fn ($r) => empty($r['variantOf'])));
+            }
+
+            // SỬA 29/11 (khách: "đề thi trắc nghiệm thêm nút lên xuống để chỉnh thứ tự hiển thị") — tab trắc nghiệm xếp
+            // theo thứ tự hiển thị (đề chưa xếp đứng sau, giữ mới nhất trước như cũ); nút ↑↓ chỉ hiện khi không tìm kiếm.
+            if ($examKind === 'quiz' && Assessment::supportsDisplayOrder()) {
+                $rows = self::sortByExamOrder($rows);
+                $canMove = ($filters['q'] ?? '') === '';
+                $last = count($rows) - 1;
+                foreach ($rows as $i => &$r) {
+                    $r['moveHref'] = $canMove ? route('admin.content.assessments.move', $r['id']) : null;
+                    $r['moveFirst'] = $i === 0;
+                    $r['moveLast'] = $i === $last;
+                }
+                unset($r);
             }
         } elseif ($tab === 'drafts') {
             $documents = $this->pendingDocuments();
@@ -3621,6 +3636,60 @@ class ContentService
      *
      * @return array<string, mixed>
      */
+    /** SỬA 29/11 — sắp ổn định theo thứ tự hiển thị: đã xếp (>0) tăng dần trước, chưa xếp (0) giữ thứ tự cũ phía sau. */
+    private static function sortByExamOrder(array $rows): array
+    {
+        $idx = 0;
+        foreach ($rows as &$r) {
+            $r['_i'] = $idx++;
+        }
+        unset($r);
+        usort($rows, function ($a, $b) {
+            $oa = ($a['examOrder'] ?? 0) > 0 ? $a['examOrder'] : PHP_INT_MAX;
+            $ob = ($b['examOrder'] ?? 0) > 0 ? $b['examOrder'] : PHP_INT_MAX;
+
+            return [$oa, $a['_i']] <=> [$ob, $b['_i']];
+        });
+
+        return array_map(function ($r) { unset($r['_i']); return $r; }, $rows);
+    }
+
+    /**
+     * SỬA 29/11 (khách: "đề thi trắc nghiệm thêm nút lên xuống để admin chỉnh thứ tự hiển thị") — đổi chỗ đề với đề
+     * liền trên/dưới trong danh sách đề gốc trắc nghiệm, rồi đánh lại số 1..n cho cả danh sách.
+     */
+    public function assessmentMove(Assessment $assessment, string $direction): bool
+    {
+        if (! Assessment::supportsDisplayOrder()) {
+            return false;
+        }
+
+        $codingIds = $this->codingAssessmentIdSet();
+        $vxReady = \App\Services\ExamVariantService::ready();
+        $rows = $this->assessments->latestWithCreator(500)
+            ->reject(fn ($a) => $a->isGeneralSet() || isset($codingIds[$a->id]) || ($vxReady && $a->variant_of_id))
+            ->values()
+            ->map(fn ($a) => ['id' => $a->id, 'examOrder' => (int) ($a->display_order ?? 0)])
+            ->all();
+        $ids = array_column(self::sortByExamOrder($rows), 'id');
+
+        $i = array_search($assessment->id, $ids, true);
+        $j = $direction === 'up' ? $i - 1 : $i + 1;
+        if ($i === false || $j < 0 || $j >= count($ids)) {
+            return false;
+        }
+        [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]];
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($ids) {
+            foreach ($ids as $pos => $id) {
+                \Illuminate\Support\Facades\DB::table('assessments')->where('id', $id)->update(['display_order' => $pos + 1]);
+            }
+        });
+        \App\Services\Public\PracticeService::forgetExamListCache();
+
+        return true;
+    }
+
     private function assessmentDetailAttributes(array $data, ?UploadedFile $cover, bool $removeCover, ?Assessment $existing): array
     {
         $attributes = [
@@ -3636,6 +3705,12 @@ class ContentService
             'rating_score' => filled($data['rating_score'] ?? null) && filled($data['rating_count'] ?? null) ? round(max(0, min(5, (float) $data['rating_score'])), 1) : null,
             'rating_count' => filled($data['rating_score'] ?? null) && filled($data['rating_count'] ?? null) ? max(0, (int) $data['rating_count']) : 0,
         ];
+
+        // SỬA 29/11 (khách: "thêm field lớp khi tạo / sửa đề, không bắt buộc") — lớp 6..12, để trống = không chỉ định.
+        if (Assessment::supportsGradeLevel()) {
+            $g = (int) ($data['grade_level'] ?? 0);
+            $attributes['grade_level'] = $g >= 6 && $g <= 12 ? $g : null;
+        }
 
         /*
          * SỬA 2/10 lần 3 — TỆP PDF XEM TRƯỚC. Lấy thẳng từ $data (Validator trả về đối tượng

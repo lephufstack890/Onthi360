@@ -754,6 +754,21 @@
                                                 <span class="oi-ord__st" aria-live="polite"></span>
                                             </span>
                                         @endif
+                                        {{-- SỬA 29/11 (khách: "đề thi trắc nghiệm thêm nút lên xuống để chỉnh thứ tự hiển thị") --}}
+                                        @if (! empty($r['moveHref']))
+                                            <span class="akx-mv">
+                                                <form method="POST" action="{{ $r['moveHref'] }}" class="inline">
+                                                    @csrf
+                                                    <input type="hidden" name="direction" value="up">
+                                                    <button type="submit" class="akx-mv__btn" title="Đưa đề lên trên" @disabled($r['moveFirst'] ?? false)>↑</button>
+                                                </form>
+                                                <form method="POST" action="{{ $r['moveHref'] }}" class="inline">
+                                                    @csrf
+                                                    <input type="hidden" name="direction" value="down">
+                                                    <button type="submit" class="akx-mv__btn" title="Đưa đề xuống dưới" @disabled($r['moveLast'] ?? false)>↓</button>
+                                                </form>
+                                            </span>
+                                        @endif
                                         <div class="akx-act__links">
                                             {{-- SỬA 30/9 (khách: "thêm nút sửa bên này nữa để người ta tiện sửa câu hỏi")
                                                  — vào thẳng màn Sửa, khỏi phải bấm "Xem" rồi tìm nút Sửa trong trang chi
@@ -874,6 +889,10 @@
             .oi-ord__in::-webkit-outer-spin-button,.oi-ord__in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
             .oi-ord__in:focus{outline:2px solid #bfdbfe;border-color:#3b82f6}
             .oi-ord__in.is-set{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}
+            .akx-mv{display:inline-flex;gap:4px;margin-right:6px}
+            .akx-mv__btn{width:28px;height:28px;border:1px solid #cfe0ea;border-radius:8px;background:#fff;color:#126f91;font-size:14px;font-weight:700;line-height:1;cursor:pointer}
+            .akx-mv__btn:hover:not(:disabled){background:#eaf5f8;border-color:#9dc8d7}
+            .akx-mv__btn:disabled{opacity:.35;cursor:not-allowed}
             .oi-ord__top{height:auto;padding:0;border:0;background:transparent;color:#2563eb;border-radius:0;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;margin-left:0}
             .oi-ord__top::before{content:"\2191";margin-right:4px}
             .oi-ord__down::before{content:"\2193"}
