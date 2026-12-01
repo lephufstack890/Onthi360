@@ -228,7 +228,8 @@ class User extends Authenticatable // implements MustVerifyEmail
      */
     public function roles(): BelongsToMany
     {
-        return $this->belongsToMany(Role::class);
+        // SỬA 1/12 — RoleUser: bắt sự kiện gán / gỡ vai trò để đồng bộ người dùng sang math-web (App\Services\UserSync).
+        return $this->belongsToMany(Role::class)->using(RoleUser::class);
     }
 
     public function hasRole(string $roleName): bool

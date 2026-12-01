@@ -25,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // SỬA 1/12 — đồng bộ tài khoản người dùng hai chiều với math-web (App\Services\UserSync, docs/USER-SYNC.md).
+        \App\Models\User::observe(\App\Observers\UserSyncObserver::class);
+
         // SỬA 25/11 — mỗi dòng log lỗi ghi kèm ĐƯỜNG DẪN trang + phương thức, để lỗi 500 biết ngay xảy ra ở trang nào.
         if (! $this->app->runningInConsole()) {
             try {

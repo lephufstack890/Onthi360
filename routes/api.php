@@ -20,3 +20,9 @@ Route::prefix('agent/v1')->group(function () {
         Route::get('update', [AgentController::class, 'update']);
     });
 });
+
+// SỬA 1/12 — đồng bộ người dùng hai chiều với math-web (ký HMAC bằng USER_SYNC_SECRET). Xem docs/USER-SYNC.md.
+Route::prefix('user-sync/v1')->middleware([\App\Http\Middleware\VerifyUserSyncSignature::class, 'throttle:120,1,user-sync'])->group(function () {
+    Route::get('users', [\App\Http\Controllers\Api\UserSyncController::class, 'index'])->name('api.user-sync.index');
+    Route::post('users', [\App\Http\Controllers\Api\UserSyncController::class, 'store'])->name('api.user-sync.store');
+});
