@@ -167,6 +167,7 @@ final class UserSync
             'status' => $user->status instanceof \BackedEnum ? $user->status->value : (string) $user->status,
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'password' => $user->getAuthPassword(),
+            'avatar_url' => self::absoluteAvatar($user->avatar_path),
             'roles' => $user->roles->pluck('name')->intersect($synced)->values()->all(),
             'created_at' => $user->created_at?->toIso8601String(),
             'updated_at' => $user->updated_at?->toIso8601String(),
@@ -250,6 +251,10 @@ final class UserSync
             'status' => in_array($p['status'] ?? null, ['active', 'suspended'], true) ? $p['status'] : 'active',
             'email_verified_at' => self::time($p['email_verified_at'] ?? null),
         ];
+        // Ảnh đại diện: dùng thẳng địa chỉ ảnh bên kia (bản cũ không gửi trường này thì giữ nguyên ảnh đang có).
+        if (array_key_exists('avatar_url', $p)) {
+            $attrs['avatar_path'] = self::localAvatar($p['avatar_url']);
+        }
         $province = UserSyncMapping::province($p['province'] ?? null);
         if ($province !== false) {
             $attrs['province'] = $province;
@@ -354,6 +359,32 @@ final class UserSync
         }
 
         return (array) $res->json();
+    }
+
+    /** avatar_path của bên này -> địa chỉ đầy đủ để bên kia hiển thị. */
+    private static function absoluteAvatar(?string $path): ?string
+    {
+        if (blank($path)) {
+            return null;
+        }
+        if (preg_match('#^https?://#i', $path)) {
+            return $path;
+        }
+        $base = rtrim((string) config('app.url'), '/');
+
+        return str_starts_with($path, '/') ? $base.$path : $base.'/storage/'.ltrim($path, '/');
+    }
+
+    /** Địa chỉ ảnh nhận về -> avatar_path lưu ở đây (ảnh vốn của bên này thì đổi lại thành đường dẫn nội bộ). */
+    private static function localAvatar(mixed $url): ?string
+    {
+        $url = trim((string) $url);
+        if ($url === '' || ! preg_match('#^https?://#i', $url) || strlen($url) > 255) {
+            return null;
+        }
+        $own = rtrim((string) config('app.url'), '/').'/storage/';
+
+        return str_starts_with($url, $own) ? substr($url, strlen($own)) : $url;
     }
 
     private static function time(mixed $v): ?Carbon
